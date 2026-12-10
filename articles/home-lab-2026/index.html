@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <link rel="icon" href="/favicon.ico" type="image/x-icon">
+  <link rel="apple-touch-icon" href="/media/apple-touch-icon.png">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inside My Home Lab, 2026 Edition — Benjamin Townsend | Articles</title>
+  <meta name="description" content="A 2026 tour of my home lab: five Proxmox nodes, TrueNAS, three Docker hosts managed with Dockge, Immich, Frigate, Paperless-ngx and the lessons learned keeping it running.">
+  <meta property="og:title" content="Inside My Home Lab, 2026 Edition — Benjamin Townsend">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://bentownsend.com/articles/home-lab-2026/">
+  <meta property="og:image" content="https://bentownsend.com/media/og-default.jpg">
+  <meta property="og:image:alt" content="Dispatch Dataworks LLC Logo">
+  <meta property="og:description" content="Five Proxmox nodes, TrueNAS and 29 Docker stacks: what runs where in my home lab and what I have learned keeping it running.">
+  <link rel="canonical" href="https://bentownsend.com/articles/home-lab-2026/">
+  <link rel="stylesheet" href="../../styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="cap" aria-hidden="true"></div>
+    <div class="title">
+      <p>DISPATCH DATAWORKS // LCARS ACCESS NODE</p>
+      <h1>BENJAMIN <strong>TOWNSEND</strong></h1>
+      <span>ARTICLE ARCHIVE // HOME LAB 2026</span>
+    </div>
+    <div class="status">
+      <label>PROFILE <strong>ARTICLES</strong></label>
+      <label>STARDATE <b>2026-12</b></label>
+    </div>
+  </header>
+
+  <div class="shell">
+    <nav aria-label="LCARS primary">
+      <a class="tab" href="/">01 HOME</a>
+      <a class="tab amber" href="/about/">02 ABOUT</a>
+      <a class="tab violet" href="/cv/">03 CV</a>
+      <a class="tab" href="/consulting/">04 CONSULTING</a>
+      <a class="tab active blue" href="/articles/">05 ARTICLES</a>
+      <a class="tab rose" href="/birds/">06 BIRDS</a>
+      <a class="tab amber" href="/starship/">07 STARSHIP</a>
+      <div class="uplink">
+        <small>NAV MODE</small>
+        <strong>LCARS</strong>
+        <i aria-hidden="true"></i>
+        <small>USS TOWNSEND // LOG ARCHIVE</small>
+      </div>
+    </nav>
+
+    <main class="article-page">
+      <section class="panel subpage-header">
+        <p class="tag">ARTICLE // UPDATED DECEMBER 2026 // BENJAMIN TOWNSEND</p>
+        <h2>Inside My Home Lab, 2026 Edition</h2>
+        <p>Five Proxmox nodes, a TrueNAS pool and 29 Docker stacks: what runs where and what I have learned keeping it running.</p>
+      </section>
+
+      <section class="reveal">
+        <header class="section"><span aria-hidden="true"></span><div><small>SECTION 01</small><h2>Overview</h2></div></header>
+        <article class="panel text-block prose">
+          <figure>
+            <img src="../../media/video.png" alt="Home lab streaming setup screenshot">
+            <figcaption>Bird feeder live stream running via Restreamer in the home lab.</figcaption>
+          </figure>
+
+          <p>
+            My home lab is five second-hand desktop PCs clustered under Proxmox VE. Together they run nine
+            guests: seven Linux containers and two virtual machines. Three of those containers are Docker
+            hosts carrying 29 Compose stacks, from photo backup and document scanning to DNS and camera
+            detection.
+          </p>
+          <p>
+            I first wrote about the lab in <a href="/articles/home-labbing/">May 2024</a>. A lot has changed since then: Portainer gave way to
+            Dockge, Immich and Paperless-ngx moved in, and the Docker workload is now spread across three
+            nodes instead of one. This is the updated tour.
+          </p>
+        </article>
+      </section>
+
+      <section class="reveal">
+        <header class="section purple"><span aria-hidden="true"></span><div><small>SECTION 02</small><h2>Hardware and Network</h2></div></header>
+        <article class="panel text-block prose">
+          <p>
+            Every node is an older office desktop. None of them is fast on its own, but five of them
+            together have plenty of headroom for a home lab, and they cost very little to replace.
+          </p>
+          <!-- CHECK: the inventory does not name the makes; this keeps "Dell and HP" from the 2024 article. -->
+          <table class="data-table">
+            <thead>
+              <tr><th>Node</th><th>CPU</th><th>RAM</th><th>Main jobs</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>prox1</td><td>Intel Core i5-7500, 4 cores</td><td>12 GB</td><td>TrueNAS VM, web server, MySQL, Plex</td></tr>
+              <tr><td>p2</td><td>Intel Core i3-4130, 4 threads</td><td>12 GB</td><td>Docker host 1 (Dockge primary)</td></tr>
+              <tr><td>prox3</td><td>Intel Core i3-4130, 4 threads</td><td>12 GB</td><td>Docker host 2</td></tr>
+              <tr><td>prox4</td><td>Intel Core i3-4150, 4 threads</td><td>8 GB</td><td>BirdNET-Pi, a spare VM</td></tr>
+              <tr><td>prox5</td><td>Intel Core i3-6100, 4 threads</td><td>17 GB</td><td>Docker host 3</td></tr>
+            </tbody>
+          </table>
+
+          <h3>Networking</h3>
+          <!-- CHECK: the October inventory does not cover network hardware. These lines are carried over
+               from the 2024 article; confirm or replace them. -->
+          <ul>
+            <li><strong>Managed switches:</strong> Netgear managed switches, trunked to the firewall so VLANs reach every closet.</li>
+            <li><strong>PoE switch:</strong> powers the cameras around the property and a few Raspberry Pis.</li>
+            <li><strong>Meraki Go firewall and access points:</strong> remote monitoring and alerting for the network edge.</li>
+            <li><strong>VLANs:</strong> separate personal, consulting and untrusted devices.</li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="reveal">
+        <header class="section rose"><span aria-hidden="true"></span><div><small>SECTION 03</small><h2>Proxmox and the Guests</h2></div></header>
+        <article class="panel text-block prose">
+          <p>
+            All five nodes belong to one Proxmox VE cluster, so any node's web UI manages the lot. I default
+            to LXC containers because they share the host kernel and cost almost nothing in RAM; a full VM
+            is reserved for things that need their own kernel or direct access to hardware.
+          </p>
+          <table class="data-table">
+            <thead>
+              <tr><th>Guest</th><th>Type</th><th>Job</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>NAS</td><td>VM</td><td>TrueNAS, with three disks passed straight through</td></tr>
+              <tr><td>NginX</td><td>LXC</td><td>Web server for my own sites</td></tr>
+              <tr><td>mysql</td><td>LXC</td><td>MySQL 8 for the web server</td></tr>
+              <tr><td>plex</td><td>LXC</td><td>Plex Media Server</td></tr>
+              <tr><td>Docker, Docker2, Docker3</td><td>LXC</td><td>The three Docker hosts</td></tr>
+              <tr><td>BirdNetPi</td><td>LXC</td><td>Bird call identification</td></tr>
+              <tr><td>YoHoHo</td><td>VM</td><td>A spare VM, normally switched off</td></tr>
+            </tbody>
+          </table>
+          <p>
+            Running Docker inside LXC containers keeps each Docker host easy to back up, snapshot and move
+            between nodes, which matters more to me than the small overhead it adds.
+          </p>
+        </article>
+      </section>
+
+      <section class="reveal">
+        <header class="section"><span aria-hidden="true"></span><div><small>SECTION 04</small><h2>Docker and Dockge</h2></div></header>
+        <article class="panel text-block prose">
+          <p>
+            The biggest change since 2024 is how Docker is laid out. Instead of one large Docker host, there
+            are now three, each on a different Proxmox node. If one node goes down, at most a third of the
+            stacks go with it.
+          </p>
+          <p>
+            I replaced Portainer with <strong>Dockge</strong>, which works directly with plain Compose files.
+            One Dockge instance is the primary and the other two hosts join it as agents, so all 29 stacks
+            show up in a single interface and every stack is still just a <code>compose.yaml</code> on disk.
+          </p>
+          <p>The stacks fall into a few groups, covered in the sections below:</p>
+          <ul>
+            <li><strong>Network and remote access:</strong> Technitium DNS, Cloudflare Tunnel, Twingate, WireGuard.</li>
+            <li><strong>Media and photos:</strong> Immich, Restreamer, MeTube.</li>
+            <li><strong>Cameras and automation:</strong> Frigate, Mosquitto, n8n.</li>
+            <li><strong>Documents and development:</strong> Paperless-ngx, Gitea, code-server, File Browser.</li>
+            <li><strong>Monitoring and dashboards:</strong> Uptime Kuma, ntfy, Flame and a home-grown dashboard.</li>
+            <li><strong>Social:</strong> a small Mastodon server.</li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="reveal">
+        <header class="section purple"><span aria-hidden="true"></span><div><small>SECTION 05</small><h2>Storage</h2></div></header>
+        <article class="panel text-block prose">
+          <h3>TrueNAS</h3>
+          <p>
+            TrueNAS runs as a VM with three 4 TB WD Red Plus drives passed directly through to it, so ZFS
+            sees the real disks. Configured as RAIDZ1, they give about 7.9 TB of usable space, now around
+            60% full.
+          </p>
+          <h3>Sharing it with everything else</h3>
+          <ul>
+            <li><strong>NFS to every node:</strong> the same TrueNAS share is mounted on all five Proxmox hosts, so ISOs and templates are available cluster-wide.</li>
+            <li><strong>Bind mounts into containers:</strong> Plex, the web server and the Docker hosts see the share as a local folder, which keeps media and app data off the small local disks.</li>
+            <li><strong>SMB for the desktops:</strong> Windows machines reach the same data over SMB.</li>
+          </ul>
+          <h3>Local disks</h3>
+          <p>
+            Each node keeps its guests' root disks on local LVM-thin storage, which is fast and supports
+            snapshots. Three nodes also have a second, thick-provisioned LVM disk for large guests.
+          </p>
+          <!-- CHECK: the 2024 article said Nextcloud synced from TrueNAS. The October inventory has no
+               Nextcloud, so it is left out here. -->
+        </article>
+      </section>
+
+      <section class="reveal">
+        <header class="section rose"><span aria-hidden="true"></span><div><small>SECTION 06</small><h2>DNS and Remote Access</h2></div></header>
+        <article class="panel text-block prose">
+          <ul>
+            <li><strong>Technitium DNS:</strong> the LAN's DNS server, with local names for every service and DNS-level ad and tracker blocking.</li>
+            <li><strong>Cloudflare Tunnel:</strong> publishes the few services that should be public without opening ports or revealing my home IP.</li>
+            <li><strong>Twingate:</strong> zero-trust access to internal services from my phone and laptop. Two connectors run on different Docker hosts, so remote access survives one going down.</li>
+            <li><strong>WireGuard (wg-easy):</strong> a plain VPN for the cases where I want the whole network rather than one service.</li>
+          </ul>
+          <!-- CHECK: the 2024 article listed Wazuh security monitoring and Nginx Proxy Manager. Wazuh is not
+               in the October inventory and Nginx Proxy Manager was stopped, so both are left out. -->
+        </article>
+      </section>
+
+      <section class="reveal">
+        <header class="section"><span aria-hidden="true"></span><div><small>SECTION 07</small><h2>Media and Photos</h2></div></header>
+        <article class="panel text-block prose">
+          <h3>Plex</h3>
+          <p>
+            Plex still runs the media library. Everything lives on TrueNAS and streams to any device at
+            home or away. Physical discs were ripped to digital with HandBrake.
+          </p>
+          <h3>Immich</h3>
+          <p>
+            Immich is my self-hosted replacement for Google Photos. Phones back up to it, and
+            its machine-learning service makes the library searchable by faces, objects and places without
+            sending anything to a cloud service.
+          </p>
+          <h3>Restreamer and MeTube</h3>
+          <p>
+            Restreamer takes the RTSP feed from the bird-feeder camera and can rebroadcast it to the web
+            and <a href="https://www.youtube.com/@MrBenjamintownsend/streams" target="_blank" rel="noopener noreferrer">YouTube Live</a>.
+            The public stream is currently off for privacy reasons. MeTube is a small web front end for
+            saving videos for offline viewing.
+          </p>
+        </article>
+      </section>
+
+      <section class="reveal">
+        <header class="section purple"><span aria-hidden="true"></span><div><small>SECTION 08</small><h2>Cameras and Home Automation</h2></div></header>
+        <article class="panel text-block prose">
+          <h3>Frigate</h3>
+          <p>
+            Frigate watches the Reolink cameras and runs object detection on a Google Coral TPU. It publishes every detection over MQTT through
+            a <strong>Mosquitto</strong> broker.
+          </p>
+          <h3>Home Assistant</h3>
+          <!-- CHECK: Home Assistant is not in the October inventory. This keeps the 2024 setup (an Atomic Pi
+               board with Nabu Casa for remote access); confirm it is still true. -->
+          <p>
+            Home Assistant runs on a separate Atomic Pi board and ties the lights, climate, locks, garage
+            doors and garden sensors together. It subscribes to Frigate's MQTT events, which drive the
+            automations I use most:
+          </p>
+          <ul>
+            <li><strong>Car in the driveway:</strong> plate recognition can open the garage door.</li>
+            <li><strong>Person detected:</strong> exterior lights come on and I get an alert.</li>
+            <li><strong>Filtered alerts:</strong> notifications depend on what was seen and where, so routine traffic stays quiet.</li>
+          </ul>
+          <h3>n8n</h3>
+          <p>
+            n8n handles the glue: scheduled jobs, data pipelines and small integrations between services
+            that do not talk to each other directly.
+          </p>
+        </article>
+      </section>
+
+      <section class="reveal">
+        <header class="section rose"><span aria-hidden="true"></span><div><small>SECTION 09</small><h2>Documents, Code and Everything Else</h2></div></header>
+        <article class="panel text-block prose">
+          <ul>
+            <li><strong>Paperless-ngx:</strong> scans from a Brother network scanner land straight in Paperless, which runs OCR, tags them and makes every page searchable.</li>
+            <li><strong>Gitea and code-server:</strong> a private Git server and VS Code in the browser for projects that do not belong on GitHub.</li>
+            <li><strong>Uptime Kuma and ntfy:</strong> Uptime Kuma checks every service and pushes alerts to my phone through a self-hosted ntfy server.</li>
+            <!-- CHECK: why you run Mastodon is a guess; reword in your own words. -->
+            <li><strong>Mastodon:</strong> a small personal Mastodon instance, mostly to learn what running a federated service involves.</li>
+            <li><strong>Dashboards:</strong> Flame plus a home-grown dashboard give me one page of links to everything.</li>
+            <li><strong>BirdNET-Pi:</strong> identifies birds by their calls. See the <a href="/articles/birdwatching-ai/">birdwatching article</a> for the full build.</li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="reveal">
+        <header class="section"><span aria-hidden="true"></span><div><small>SECTION 10</small><h2>Lessons Learned and What Is Next</h2></div></header>
+        <article class="panel text-block prose">
+          <ul>
+            <li><strong>Spread the important things out.</strong> Splitting Docker across three nodes, and running two remote-access connectors, turned single-node failures from outages into inconveniences.</li>
+            <li><strong>Snapshot before every upgrade.</strong> When I moved the web and database containers from Debian 11 to 12 this autumn, a snapshot first made each upgrade a low-risk change I could roll back.</li>
+            <li><strong>Reboots surface hidden problems.</strong> After one node rebooted, a Docker host refused to start because of a leftover snapshot lock and a thin pool that had not activated. Both were quick fixes once found, but only a reboot revealed them.</li>
+            <li><strong>Thick and thin storage behave differently.</strong> A thick-provisioned disk shows as full the moment it is created, so the usage graphs need reading with that in mind.</li>
+          </ul>
+          <p>
+            Next up is moving all five nodes from Proxmox VE 8 to 9 and the remaining containers to
+            Debian 12. Proxmox VE 8 reached the end of its support in August 2026, so that upgrade is
+            the lab's main project for the winter.
+          </p>
+        </article>
+      </section>
+
+      <section class="reveal">
+        <article class="panel text-block article-tags">
+          <p class="tag">TAGS</p>
+          <div class="chip-list">
+            <span>Home Lab</span>
+            <span>Proxmox</span>
+            <span>Docker</span>
+            <span>Dockge</span>
+            <span>TrueNAS</span>
+            <span>Immich</span>
+            <span>Frigate</span>
+            <span>Paperless-ngx</span>
+            <span>Networking</span>
+            <span>Self-Hosted</span>
+          </div>
+        </article>
+        <p class="inline-links article-back"><a href="/articles/">&larr; Back to articles</a></p>
+      </section>
+    </main>
+  </div>
+
+  <footer>
+    <span aria-hidden="true"></span>
+    <p>&copy; 2024-2026 Benjamin Townsend | <a href="mailto:benjamin@bentownsend.com">benjamin@bentownsend.com</a></p>
+    <div class="social-links" aria-label="Social links">
+      <a href="https://drupal.org/u/benjaminarthurt" target="_blank" rel="noopener noreferrer"><img src="/media/drupal-32.png" alt="Drupal" width="28" height="28"></a>
+      <a href="https://about.me/ben.townsend" target="_blank" rel="noopener noreferrer"><img src="/media/aboutme-32_0.png" alt="About.me" width="28" height="28"></a>
+      <a href="https://twitter.com/benjaminarthurt" target="_blank" rel="noopener noreferrer"><img src="/media/twitter-32.png" alt="Twitter" width="28" height="28"></a>
+      <a href="https://www.facebook.com/benjaminarthurt" target="_blank" rel="noopener noreferrer"><img src="/media/facebook-32.png" alt="Facebook" width="28" height="28"></a>
+      <a href="mailto:benjamin@bentownsend.com"><img src="/media/email-32.png" alt="Email" width="28" height="28"></a>
+      <a href="https://github.com/benjaminarthurt" target="_blank" rel="noopener noreferrer"><img src="/media/github-32.png" alt="GitHub" width="28" height="28"></a>
+      <a href="https://www.linkedin.com/in/benjaminarthurt" target="_blank" rel="noopener noreferrer"><img src="/media/linkedin-32.png" alt="LinkedIn" width="28" height="28"></a>
+      <a href="https://www.pinterest.com/benak2x/" target="_blank" rel="noopener noreferrer"><img src="/media/pinterest-32.png" alt="Pinterest" width="28" height="28"></a>
+      <a href="https://www.reddit.com/user/benjaminarthurt" target="_blank" rel="noopener noreferrer"><img src="/media/reddit-32.png" alt="Reddit" width="28" height="28"></a>
+      <a href="http://stackexchange.com/users/4848775/benjaminarthurt" target="_blank" rel="noopener noreferrer"><img src="/media/stackoverflow-32.png" alt="Stack Exchange" width="28" height="28"></a>
+      <a href="https://vimeo.com/user36517865" target="_blank" rel="noopener noreferrer"><img src="/media/vimeo-32.png" alt="Vimeo" width="28" height="28"></a>
+      <a href="https://www.youtube.com/user/MrBenjamintownsend" target="_blank" rel="noopener noreferrer"><img src="/media/youtube-32.png" alt="YouTube" width="28" height="28"></a>
+    </div>
+  </footer>
+</body>
+</html>
