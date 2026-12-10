@@ -584,6 +584,40 @@ main {
   overflow-wrap: anywhere;
 }
 
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 18px;
+  font-size: 1rem;
+}
+
+.data-table th {
+  text-align: left;
+  font: 13px var(--mono);
+  letter-spacing: 0.1em;
+  color: var(--bg);
+  background: var(--amber);
+  padding: 8px 10px;
+}
+
+.data-table td {
+  color: #d2c8b9;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.data-table tbody tr:nth-child(even) td {
+  background: #101624;
+}
+
+@media (max-width: 680px) {
+  .data-table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
 .photo-gallery {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
